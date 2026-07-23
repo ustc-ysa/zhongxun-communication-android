@@ -50,8 +50,13 @@ public class MessageAdapter extends RecyclerView.Adapter {
 
         if (viewType == Constants.LOADING) return;
 
-        if (viewType == MessageType.REVOKE_MESSAGE_NTF) {
-            // 撤回消息
+        if (viewType == MessageType.REVOKE_MESSAGE_NTF
+            || viewType == MessageType.GROUP_MUTED_NTF
+            || viewType == MessageType.GROUP_CANCEL_MUTED_NTF
+            || viewType == MessageType.GROUP_MEMBER_MUTED_NTF
+            || viewType == MessageType.GROUP_MEMBER_CANCEL_MUTED_NTF
+            || viewType >= MessageType.NTF_BEGIN) {
+            // 通知类消息（撤回、禁言、群通知等）
             ((MessageViewHolder.NoticeView) holder).bind(message);
         } else {
             MessageViewHolder.MsgViewHolder msgViewHolder =

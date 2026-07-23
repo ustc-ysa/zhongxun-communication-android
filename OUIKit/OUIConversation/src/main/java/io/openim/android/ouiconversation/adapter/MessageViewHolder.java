@@ -56,7 +56,9 @@ import io.openim.android.ouicore.adapter.RecyclerViewAdapter;
 import io.openim.android.ouicore.base.BaseApp;
 import io.openim.android.ouicore.base.vm.injection.Easy;
 import io.openim.android.ouicore.entity.CallHistory;
+import io.openim.android.ouicore.entity.GroupNotification;
 import io.openim.android.ouicore.entity.MsgExpand;
+import io.openim.android.ouicore.entity.MuteMemberNotification;
 import io.openim.android.ouicore.ex.AtUser;
 import io.openim.android.ouicore.im.IMUtil;
 import io.openim.android.ouicore.net.bage.GsonHel;
@@ -101,6 +103,12 @@ public class MessageViewHolder {
         if (viewType == MessageType.PICTURE) return new IMGView(parent);
         if (viewType == MessageType.FILE) return new FileView(parent);
         if (viewType == MessageType.REVOKE_MESSAGE_NTF) return new NoticeView(parent);
+        if (viewType == MessageType.GROUP_MUTED_NTF
+            || viewType == MessageType.GROUP_CANCEL_MUTED_NTF
+            || viewType == MessageType.GROUP_MEMBER_MUTED_NTF
+            || viewType == MessageType.GROUP_MEMBER_CANCEL_MUTED_NTF)
+            return new NoticeView(parent);
+        if (viewType >= MessageType.NTF_BEGIN) return new NoticeView(parent);
         return new TXTView(parent);
     }
 
@@ -426,6 +434,26 @@ public class MessageViewHolder {
         }
 
         private String getNoticeMsgByMessage(Message message) {
+            int type = message.getContentType();
+
+            // 撤回消息
+            if (type == MessageType.REVOKE_MESSAGE_NTF) {
+                return getRevokeMsg(message);
+            }
+
+            // 群禁言通知
+            if (type == MessageType.GROUP_MUTED_NTF
+                || type == MessageType.GROUP_CANCEL_MUTED_NTF
+                || type == MessageType.GROUP_MEMBER_MUTED_NTF
+                || type == MessageType.GROUP_MEMBER_CANCEL_MUTED_NTF) {
+                return getMuteMsg(message, type);
+            }
+
+            // 其他通知类型通用处理
+            return getNotificationMsg(message);
+        }
+
+        private String getRevokeMsg(Message message) {
             try {
                 MsgExpand msgExpand = (MsgExpand) message.getExt();
                 if (msgExpand != null && msgExpand.revokedInfo != null) {
@@ -455,6 +483,70 @@ public class MessageViewHolder {
             if (TextUtils.isEmpty(sender)) sender = "";
             return safeGetString(io.openim.android.ouicore.R.string.revoke_tips)
                 .replace("%1$s", sender);
+        }
+
+        private String getMuteMsg(Message message, int type) {
+            try {
+                if (type == MessageType.GROUP_MUTED_NTF
+                    || type == MessageType.GROUP_CANCEL_MUTED_NTF) {
+                    // 全员禁言/取消禁言
+                    GroupNotification gn = GsonHel.fromJson(
+                        message.getNotificationElem().getDetail(), GroupNotification.class);
+                    String name = gn != null && gn.opUser != null ?
+                        gn.opUser.getNickname() : message.getSenderNickname();
+                    if (TextUtils.isEmpty(name)) name = "";
+                    if (type == MessageType.GROUP_MUTED_NTF) {
+                        return safeGetString(io.openim.android.ouicore.R.string.start_muted)
+                            .replace("%1$s", name);
+                    } else {
+                        return safeGetString(io.openim.android.ouicore.R.string.close_muted)
+                            .replace("%1$s", name);
+                    }
+                } else {
+                    // 单人禁言/取消禁言
+                    MuteMemberNotification mn = GsonHel.fromJson(
+                        message.getNotificationElem().getDetail(),
+                        MuteMemberNotification.class);
+                    String opName = mn != null && mn.opUser != null ?
+                        mn.opUser.getNickname() : "";
+                    String mutedName = mn != null && mn.mutedUser != null ?
+                        mn.mutedUser.getNickname() : "";
+                    if (TextUtils.isEmpty(opName)) opName = message.getSenderNickname();
+                    if (TextUtils.isEmpty(opName)) opName = "";
+                    if (TextUtils.isEmpty(mutedName)) mutedName = "";
+                    if (type == MessageType.GROUP_MEMBER_MUTED_NTF) {
+                        String dur = mn != null ? formatDuration(mn.mutedSeconds) : "";
+                        return safeGetString(io.openim.android.ouicore.R.string.Muted_group)
+                            .replace("%1$s", mutedName)
+                            .replace("%2$s", opName)
+                            .replace("%3$s", dur);
+                    } else {
+                        return safeGetString(io.openim.android.ouicore.R.string.cancel_muted)
+                            .replace("%1$s", mutedName)
+                            .replace("%2$s", opName);
+                    }
+                }
+            } catch (Exception ignored) {}
+            return message.getNotificationElem() != null ?
+                message.getNotificationElem().getDefaultTips() : "";
+        }
+
+        private String formatDuration(int seconds) {
+            if (seconds <= 0) return "";
+            if (seconds < 60) return seconds + "秒";
+            if (seconds < 3600) return (seconds / 60) + "分钟";
+            if (seconds < 86400) return (seconds / 3600) + "小时";
+            return (seconds / 86400) + "天";
+        }
+
+        private String getNotificationMsg(Message message) {
+            try {
+                if (message.getNotificationElem() != null) {
+                    String tips = message.getNotificationElem().getDefaultTips();
+                    if (!TextUtils.isEmpty(tips)) return tips;
+                }
+            } catch (Exception ignored) {}
+            return safeGetString(io.openim.android.ouicore.R.string.unsupported_type);
         }
 
         private String safeGetString(int resId) {

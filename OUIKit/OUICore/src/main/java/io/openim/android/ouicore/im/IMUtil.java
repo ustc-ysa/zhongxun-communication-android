@@ -332,8 +332,19 @@ public class IMUtil {
                 case MessageType.REVOKE_MESSAGE_NTF:
                     lastMsg += "[" + BaseApp.inst().getString(io.openim.android.ouicore.R.string.withdraw) + "]";
                     break;
+                case MessageType.GROUP_MUTED_NTF:
+                case MessageType.GROUP_CANCEL_MUTED_NTF:
+                case MessageType.GROUP_MEMBER_MUTED_NTF:
+                case MessageType.GROUP_MEMBER_CANCEL_MUTED_NTF:
+                    lastMsg += "[" + BaseApp.inst().getString(io.openim.android.ouicore.R.string.all_mute) + "]";
+                    break;
                 default:
-                    lastMsg += "[" + BaseApp.inst().getString(R.string.unsupported_type) + "]";
+                    if (msg.getContentType() >= MessageType.NTF_BEGIN) {
+                        lastMsg += "[" + BaseApp.inst().getString(io.openim.android.ouicore.R.string
+                            .group_bulletin) + "]";
+                    } else {
+                        lastMsg += "[" + BaseApp.inst().getString(R.string.unsupported_type) + "]";
+                    }
                     break;
             }
         } catch (Exception e) {
