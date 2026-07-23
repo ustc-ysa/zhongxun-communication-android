@@ -74,12 +74,14 @@ import io.openim.android.ouicore.voice.SPlayer;
 import io.openim.android.ouicore.voice.listener.PlayerListener;
 import io.openim.android.ouicore.voice.player.SMediaPlayer;
 import io.openim.android.ouicore.widget.AvatarImage;
+import io.openim.android.ouicore.widget.FileDownloadView;
 import io.openim.android.ouicore.widget.PlaceHolderDrawable;
 import io.openim.android.sdk.enums.ConversationType;
 import io.openim.android.sdk.enums.MessageStatus;
 import io.openim.android.sdk.enums.MessageType;
 import io.openim.android.sdk.models.AttachedInfoElem;
 import io.openim.android.sdk.models.CardElem;
+import io.openim.android.sdk.models.FileElem;
 import io.openim.android.sdk.models.MergeElem;
 import io.openim.android.sdk.models.Message;
 import io.openim.android.sdk.models.QuoteElem;
@@ -93,6 +95,7 @@ public class MessageViewHolder {
                                                            int viewType) {
         if (viewType == Constants.LOADING) return new LoadingView(parent);
         if (viewType == MessageType.PICTURE) return new IMGView(parent);
+        if (viewType == MessageType.FILE) return new FileView(parent);
         return new TXTView(parent);
     }
 
@@ -288,6 +291,63 @@ public class MessageViewHolder {
         }
     }
 
+
+    //文件消息
+    public static class FileView extends MessageViewHolder.MsgViewHolder {
+
+        public FileView(ViewGroup parent) {
+            super(parent);
+        }
+
+        @Override
+        protected int getLeftInflatedId() {
+            return R.layout.layout_msg_file_left;
+        }
+
+        @Override
+        protected int getRightInflatedId() {
+            return R.layout.layout_msg_file_right;
+        }
+
+        @Override
+        protected void bindLeft(View itemView, Message message) {
+            FileElem fileElem = message.getFileElem();
+            TextView fileName = itemView.findViewById(R.id.fileName);
+            TextView fileSize = itemView.findViewById(R.id.fileSize);
+            FileDownloadView fileDownload = itemView.findViewById(R.id.fileDownload);
+
+            fileName.setText(fileElem.getFileName());
+            fileSize.setText(ByteUtil.bytes2kb(fileElem.getFileSize()));
+            fileDownload.setRes(fileElem.getSourceUrl());
+        }
+
+        @Override
+        protected void bindRight(View itemView, Message message) {
+            FileElem fileElem = message.getFileElem();
+            TextView fileName2 = itemView.findViewById(R.id.fileName2);
+            TextView fileSize2 = itemView.findViewById(R.id.fileSize2);
+            FileDownloadView fileDownload2 = itemView.findViewById(R.id.fileDownload2);
+            SendStateView sendState2 = itemView.findViewById(R.id.sendState2);
+
+            fileName2.setText(fileElem.getFileName());
+            fileSize2.setText(ByteUtil.bytes2kb(fileElem.getFileSize()));
+
+            // Sent files: use local path, no download needed
+            String filePath = fileElem.getFilePath();
+            if (!TextUtils.isEmpty(filePath)) {
+                fileDownload2.setLocalFile(filePath);
+            } else {
+                // Fallback: use remote URL if local path is not available
+                fileDownload2.setRes(fileElem.getSourceUrl());
+                fileDownload2.completed();
+            }
+
+            // Update send state
+            if (sendState2 != null) {
+                sendState2.setSendState(message.getStatus());
+            }
+        }
+    }
 
     //加载中...
     public static class LoadingView extends RecyclerView.ViewHolder {

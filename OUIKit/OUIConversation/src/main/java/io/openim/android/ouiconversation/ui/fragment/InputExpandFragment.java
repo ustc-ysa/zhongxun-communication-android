@@ -6,11 +6,12 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
+import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.hardware.camera2.CameraManager;
 import android.net.Uri;
 import android.os.Bundle;
-
+import android.provider.OpenableColumns;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -35,6 +36,8 @@ import com.luck.picture.lib.config.SelectMimeType;
 import com.luck.picture.lib.entity.LocalMedia;
 
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -71,10 +74,12 @@ import io.openim.android.sdk.models.Message;
 
 public class InputExpandFragment extends BaseFragment<ChatVM> {
     public static List<Integer> menuIcons =
-        Arrays.asList(io.openim.android.ouicore.R.mipmap.ic_chat_photo, io.openim.android.ouicore.R.mipmap.ic_tools_video_call);
+        Arrays.asList(io.openim.android.ouicore.R.mipmap.ic_chat_photo, io.openim.android.ouicore.R.mipmap.ic_tools_video_call,
+            io.openim.android.ouicore.R.mipmap.ic_chat_file);
     public static List<String> menuTitles =
         Arrays.asList(BaseApp.inst().getString(io.openim.android.ouicore.R.string.album),
-            BaseApp.inst().getString(io.openim.android.ouicore.R.string.video_calls));
+            BaseApp.inst().getString(io.openim.android.ouicore.R.string.video_calls),
+            BaseApp.inst().getString(io.openim.android.ouicore.R.string.file));
 
     FragmentInputExpandBinding v;
     // permissions
@@ -119,6 +124,9 @@ public class InputExpandFragment extends BaseFragment<ChatVM> {
                                 break;
                             case 1:
                                 goToCall();
+                                break;
+                            case 2:
+                                showFilePicker();
                                 break;
                         }
                     });
@@ -178,6 +186,98 @@ public class InputExpandFragment extends BaseFragment<ChatVM> {
                     .setMaxVideoSelectNum(9)
                     .setMaxSelectNum(9)
                     .forResult(captureLauncher);
+            } catch (Exception e) {
+                L.e(e.getMessage());
+            }
+        });
+    }
+
+    private final ActivityResultLauncher<Intent> filePickerLauncher =
+        registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+            try {
+                if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
+                    Uri uri = result.getData().getData();
+                    if (uri != null) {
+                        String fileName = getFileNameFromUri(uri);
+                        String filePath = GetFilePathFromUri.getFileAbsolutePath(
+                            InputExpandFragment.this.getActivity(), uri);
+                        if (!TextUtils.isEmpty(filePath)) {
+                            Message msg = OpenIMClient.getInstance().messageManager
+                                .createFileMessageFromFullPath(filePath, fileName);
+                            vm.sendMsg(msg);
+                        } else {
+                            // If we can't get the file path directly, copy the content to a temp file
+                            String tempPath = copyUriToTempFile(uri, fileName);
+                            if (!TextUtils.isEmpty(tempPath)) {
+                                Message msg = OpenIMClient.getInstance().messageManager
+                                    .createFileMessageFromFullPath(tempPath, fileName);
+                                vm.sendMsg(msg);
+                            } else {
+                                Toast.makeText(getContext(),
+                                    io.openim.android.ouicore.R.string.file_not_find,
+                                    Toast.LENGTH_SHORT).show();
+                            }
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                L.e(e.getMessage());
+            }
+        });
+
+    private String getFileNameFromUri(Uri uri) {
+        String fileName = "unknown";
+        Cursor cursor = null;
+        try {
+            cursor = getContext().getContentResolver().query(uri, null, null, null, null);
+            if (cursor != null && cursor.moveToFirst()) {
+                int nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (nameIndex >= 0) {
+                    fileName = cursor.getString(nameIndex);
+                }
+            }
+        } catch (Exception e) {
+            L.e(e.getMessage());
+        } finally {
+            if (cursor != null) {
+                cursor.close();
+            }
+        }
+        return fileName;
+    }
+
+    private String copyUriToTempFile(Uri uri, String fileName) {
+        try {
+            InputStream inputStream = getContext().getContentResolver().openInputStream(uri);
+            if (inputStream == null) return null;
+            File tempDir = new File(Constants.File_DIR);
+            if (!tempDir.exists()) {
+                tempDir.mkdirs();
+            }
+            File tempFile = new File(tempDir, fileName);
+            FileOutputStream outputStream = new FileOutputStream(tempFile);
+            byte[] buffer = new byte[4096];
+            int bytesRead;
+            while ((bytesRead = inputStream.read(buffer)) != -1) {
+                outputStream.write(buffer, 0, bytesRead);
+            }
+            outputStream.close();
+            inputStream.close();
+            return tempFile.getAbsolutePath();
+        } catch (Exception e) {
+            L.e(e.getMessage());
+            return null;
+        }
+    }
+
+    private void showFilePicker() {
+        hasStorage.safeGo(() -> {
+            try {
+                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                intent.setType("*/*");
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, false);
+                filePickerLauncher.launch(intent);
             } catch (Exception e) {
                 L.e(e.getMessage());
             }

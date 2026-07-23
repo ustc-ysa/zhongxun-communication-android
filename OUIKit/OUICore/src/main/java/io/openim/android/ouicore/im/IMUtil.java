@@ -326,6 +326,9 @@ public class IMUtil {
                 case MessageType.PICTURE:
                     lastMsg += "[" + BaseApp.inst().getString(io.openim.android.ouicore.R.string.picture) + "]";
                     break;
+                case MessageType.FILE:
+                    lastMsg += "[" + BaseApp.inst().getString(io.openim.android.ouicore.R.string.file) + "]";
+                    break;
                 default:
                     lastMsg += "[" + BaseApp.inst().getString(R.string.unsupported_type) + "]";
                     break;
