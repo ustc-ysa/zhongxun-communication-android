@@ -669,7 +669,8 @@ public class ChatVM extends BaseViewModel<ChatVM.ViewAction> implements OnAdvanc
                 msg.getNotificationElem().getDetail(), BurnAfterReadingNotification.class);
             SharedPreferencesUtil.get(BaseApp.inst()).setCache(Constants.SP_Prefix_ReadVanish + notification.conversationID, notification.isPrivate ? 1 : 0);
         }
-        if (!isCurrentChat(msg) || IMUtil.isSignalingMsg(msg)) return;
+        if (!isCurrentChat(msg) || IMUtil.isSignalingMsg(msg)
+            || msg.getContentType() == MessageType.REVOKE_MESSAGE_NTF) return;
         boolean isTyp = msg.getContentType() == MessageType.TYPING;
         if (isSingleChat) {
             if (msg.getSendID().equals(userID)) {
@@ -871,7 +872,64 @@ public class ChatVM extends BaseViewModel<ChatVM.ViewAction> implements OnAdvanc
 
     @Override
     public void onRecvMessageRevokedV2(RevokedInfo info) {
+        // 找到被撤回的消息并更新为撤回通知
+        UIHandler.post(() -> {
+            for (int i = 0; i < messages.val().size(); i++) {
+                Message msg = messages.val().get(i);
+                if (msg.getClientMsgID().equals(info.getClientMsgID())) {
+                    MsgExpand msgExpand = (MsgExpand) msg.getExt();
+                    if (null == msgExpand) msgExpand = new MsgExpand();
+                    msgExpand.revokedInfo = info;
+                    msg.setExt(msgExpand);
+                    msg.setContentType(MessageType.REVOKE_MESSAGE_NTF);
+                    // 使用 remove+insert 来触发 ViewType 变更
+                    messages.val().remove(i);
+                    messageAdapter.notifyItemRemoved(i);
+                    messages.val().add(i, msg);
+                    messageAdapter.notifyItemInserted(i);
+                    break;
+                }
+            }
+        });
+    }
 
+    // 撤回消息
+    public void revokeMessage(Message message) {
+        OnBase<String> callback = new OnBase<String>() {
+            @Override
+            public void onError(int code, String error) {
+                toast(error + "(" + code + ")");
+            }
+
+            @Override
+            public void onSuccess(String data) {
+                UIHandler.post(() -> {
+                    for (int i = 0; i < messages.val().size(); i++) {
+                        Message msg = messages.val().get(i);
+                        if (msg.getClientMsgID().equals(message.getClientMsgID())) {
+                            MsgExpand msgExpand = (MsgExpand) msg.getExt();
+                            if (null == msgExpand) msgExpand = new MsgExpand();
+                            RevokedInfo rInfo = new RevokedInfo();
+                            rInfo.setRevokerID(BaseApp.inst().loginCertificate.userID);
+                            rInfo.setRevokerNickname(BaseApp.inst().loginCertificate.nickname);
+                            rInfo.setSourceMessageSendID(msg.getSendID());
+                            rInfo.setSourceMessageSenderNickname(msg.getSenderNickname());
+                            rInfo.setClientMsgID(msg.getClientMsgID());
+                            msgExpand.revokedInfo = rInfo;
+                            msg.setExt(msgExpand);
+                            msg.setContentType(MessageType.REVOKE_MESSAGE_NTF);
+                            messages.val().remove(i);
+                            messageAdapter.notifyItemRemoved(i);
+                            messages.val().add(i, msg);
+                            messageAdapter.notifyItemInserted(i);
+                            break;
+                        }
+                    }
+                });
+            }
+        };
+        OpenIMClient.getInstance().messageManager.revokeMessageV2(
+            callback, conversationID, message.getClientMsgID());
     }
 
     public void deleteMessageFromLocalStorage(Message message) {

@@ -46,8 +46,14 @@ public class MessageAdapter extends RecyclerView.Adapter {
     @Override
     public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
         Message message = messages.get(position);
+        int viewType = getItemViewType(position);
 
-        if (getItemViewType(position) != Constants.LOADING) {
+        if (viewType == Constants.LOADING) return;
+
+        if (viewType == MessageType.REVOKE_MESSAGE_NTF) {
+            // 撤回消息
+            ((MessageViewHolder.NoticeView) holder).bind(message);
+        } else {
             MessageViewHolder.MsgViewHolder msgViewHolder =
                 (MessageViewHolder.MsgViewHolder) holder;
             msgViewHolder.setMessageAdapter(this);
@@ -55,7 +61,6 @@ public class MessageAdapter extends RecyclerView.Adapter {
             if (null != recyclerView)
                 msgViewHolder.bindRecyclerView(recyclerView);
         }
-
     }
 
     @Override

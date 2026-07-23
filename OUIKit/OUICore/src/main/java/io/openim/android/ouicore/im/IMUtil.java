@@ -329,6 +329,9 @@ public class IMUtil {
                 case MessageType.FILE:
                     lastMsg += "[" + BaseApp.inst().getString(io.openim.android.ouicore.R.string.file) + "]";
                     break;
+                case MessageType.REVOKE_MESSAGE_NTF:
+                    lastMsg += "[" + BaseApp.inst().getString(io.openim.android.ouicore.R.string.withdraw) + "]";
+                    break;
                 default:
                     lastMsg += "[" + BaseApp.inst().getString(R.string.unsupported_type) + "]";
                     break;

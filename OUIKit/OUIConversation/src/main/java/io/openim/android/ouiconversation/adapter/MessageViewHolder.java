@@ -3,6 +3,7 @@ package io.openim.android.ouiconversation.adapter;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Rect;
@@ -10,6 +11,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.text.Spannable;
 import android.text.TextUtils;
 import android.text.method.LinkMovementMethod;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
@@ -20,6 +22,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.PopupWindow;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.GridLayoutManager;
@@ -85,6 +88,7 @@ import io.openim.android.sdk.models.FileElem;
 import io.openim.android.sdk.models.MergeElem;
 import io.openim.android.sdk.models.Message;
 import io.openim.android.sdk.models.QuoteElem;
+import io.openim.android.sdk.models.RevokedInfo;
 import io.openim.android.sdk.models.VideoElem;
 import io.reactivex.exceptions.UndeliverableException;
 import io.reactivex.observers.DisposableObserver;
@@ -96,6 +100,7 @@ public class MessageViewHolder {
         if (viewType == Constants.LOADING) return new LoadingView(parent);
         if (viewType == MessageType.PICTURE) return new IMGView(parent);
         if (viewType == MessageType.FILE) return new FileView(parent);
+        if (viewType == MessageType.REVOKE_MESSAGE_NTF) return new NoticeView(parent);
         return new TXTView(parent);
     }
 
@@ -162,9 +167,65 @@ public class MessageViewHolder {
                     bindLeft(itemView, message);
                 }
                 unifiedProcess(position);
+                // 长按弹出菜单
+                itemView.setOnLongClickListener(v -> {
+                    showMsgPopup(v);
+                    return true;
+                });
             } catch (Exception e) {
                 e.printStackTrace();
             }
+        }
+
+        private void showMsgPopup(View anchor) {
+            Context ctx = anchor.getContext();
+            View popupView = LayoutInflater.from(ctx)
+                .inflate(R.layout.layout_msg_popup, null);
+
+            int width = (int) (148 * ctx.getResources().getDisplayMetrics().density + 0.5f);
+            PopupWindow popupWindow = new PopupWindow(popupView, width,
+                ViewGroup.LayoutParams.WRAP_CONTENT, true);
+            popupWindow.setBackgroundDrawable(ctx.getResources().getDrawable(R.drawable.sty_msg_popup_bg));
+            popupWindow.setOutsideTouchable(true);
+            popupWindow.setElevation(16);
+            popupWindow.setAnimationStyle(android.R.style.Animation_Dialog);
+
+            TextView btnDelete = popupView.findViewById(R.id.btnDelete);
+            TextView btnRevoke = popupView.findViewById(R.id.btnRevoke);
+            View revokeDivider = popupView.findViewById(R.id.revokeDivider);
+
+            // 撤回：仅自己的消息且在2分钟以内
+            long now = System.currentTimeMillis();
+            long sendTime = message.getSendTime();
+            if (isOwn && (now - sendTime <= 2 * 60 * 1000)) {
+                btnRevoke.setVisibility(View.VISIBLE);
+                revokeDivider.setVisibility(View.VISIBLE);
+                btnRevoke.setOnClickListener(v -> {
+                    popupWindow.dismiss();
+                    if (null != chatVM)
+                        chatVM.revokeMessage(message);
+                });
+            } else {
+                btnRevoke.setVisibility(View.GONE);
+                revokeDivider.setVisibility(View.GONE);
+            }
+
+            btnDelete.setOnClickListener(v -> {
+                popupWindow.dismiss();
+                if (null != chatVM)
+                    chatVM.deleteMessageFromLocalAndSvr(message);
+            });
+
+            popupView.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+            int popupHeight = popupView.getMeasuredHeight();
+
+            int[] location = new int[2];
+            anchor.getLocationOnScreen(location);
+
+            int offsetX = location[0] + (anchor.getWidth() - width) / 2;
+            int offsetY = location[1] - popupHeight - 12;
+
+            popupWindow.showAtLocation(anchor, Gravity.NO_GRAVITY, offsetX, offsetY);
         }
 
         protected boolean getSendWay(Message message) {
@@ -345,6 +406,62 @@ public class MessageViewHolder {
             // Update send state
             if (sendState2 != null) {
                 sendState2.setSendState(message.getStatus());
+            }
+        }
+    }
+
+    //通知类消息（撤回、群通知等）
+    public static class NoticeView extends RecyclerView.ViewHolder {
+        TextView noticeText;
+
+        public NoticeView(ViewGroup parent) {
+            super(LayoutInflater.from(parent.getContext())
+                .inflate(R.layout.layout_msg_notice, parent, false));
+            noticeText = itemView.findViewById(R.id.noticeText);
+        }
+
+        public void bind(Message message) {
+            String text = getNoticeMsgByMessage(message);
+            noticeText.setText(text);
+        }
+
+        private String getNoticeMsgByMessage(Message message) {
+            try {
+                MsgExpand msgExpand = (MsgExpand) message.getExt();
+                if (msgExpand != null && msgExpand.revokedInfo != null) {
+                    RevokedInfo info = msgExpand.revokedInfo;
+                    String revokerName = info.getRevokerNickname();
+                    if (TextUtils.isEmpty(revokerName)) {
+                        revokerName = message.getSenderNickname();
+                    }
+                    if (TextUtils.isEmpty(revokerName)) {
+                        revokerName = "";
+                    }
+                    String sourceSender = info.getSourceMessageSenderNickname();
+                    if (TextUtils.isEmpty(sourceSender)) {
+                        sourceSender = "";
+                    }
+                    if (info.getRevokerID() != null && info.getRevokerID().equals(info.getSourceMessageSendID())) {
+                        return safeGetString(io.openim.android.ouicore.R.string.revoke_tips)
+                            .replace("%1$s", revokerName);
+                    } else {
+                        return safeGetString(io.openim.android.ouicore.R.string.revoke_tips2)
+                            .replace("%1$s", revokerName)
+                            .replace("%2$s", sourceSender);
+                    }
+                }
+            } catch (Exception ignored) {}
+            String sender = message.getSenderNickname();
+            if (TextUtils.isEmpty(sender)) sender = "";
+            return safeGetString(io.openim.android.ouicore.R.string.revoke_tips)
+                .replace("%1$s", sender);
+        }
+
+        private String safeGetString(int resId) {
+            try {
+                return BaseApp.inst().getString(resId);
+            } catch (Exception e) {
+                return "";
             }
         }
     }
