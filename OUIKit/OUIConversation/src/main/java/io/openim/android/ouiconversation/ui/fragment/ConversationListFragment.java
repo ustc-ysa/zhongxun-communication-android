@@ -17,6 +17,7 @@ import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -24,6 +25,7 @@ import android.view.animation.Animation;
 import android.view.animation.AnimationUtils;
 import android.widget.LinearLayout;
 import android.widget.PopupWindow;
+import android.widget.TextView;
 import android.widget.Toast;
 
 
@@ -155,7 +157,11 @@ public class ConversationListFragment extends BaseFragment<ContactListVM> implem
         view.recyclerView.setLayoutManager(new LinearLayoutManager(getContext()));
         ChatVM chatVM = new ChatVM();
 
-        adapter = new CustomAdapter(onItemClickListener);
+        adapter = new CustomAdapter(onItemClickListener, v -> {
+            MsgConversation conv = (MsgConversation) v.getTag();
+            if (conv != null) showConvPopup(v, conv);
+            return true;
+        });
         view.recyclerView.setAdapter(adapter);
         view.recyclerView.setItemAnimator(null);
 
@@ -284,13 +290,56 @@ public class ConversationListFragment extends BaseFragment<ContactListVM> implem
         super.onSuccess(body);
     }
 
+    private void showConvPopup(View anchor, MsgConversation conv) {
+        View popupView = LayoutInflater.from(getContext())
+            .inflate(R.layout.layout_conv_popup, null);
+
+        int width = (int) (144 * getResources().getDisplayMetrics().density + 0.5f);
+        PopupWindow popupWindow = new PopupWindow(popupView, width,
+            ViewGroup.LayoutParams.WRAP_CONTENT, true);
+        popupWindow.setBackgroundDrawable(
+            getResources().getDrawable(R.drawable.sty_msg_popup_bg));
+        popupWindow.setOutsideTouchable(true);
+        popupWindow.setElevation(16);
+        popupWindow.setAnimationStyle(android.R.style.Animation_Dialog);
+
+        TextView btnPin = popupView.findViewById(R.id.btnPin);
+        TextView btnDelete = popupView.findViewById(R.id.btnDelete);
+
+        boolean isPinned = conv.conversationInfo.isPinned();
+        btnPin.setText(isPinned ? io.openim.android.ouicore.R.string.cancel_top
+            : io.openim.android.ouicore.R.string.top_chat);
+        btnPin.setOnClickListener(v -> {
+            popupWindow.dismiss();
+            vm.pinConversation(conv.conversationInfo, !isPinned);
+        });
+
+        btnDelete.setOnClickListener(v -> {
+            popupWindow.dismiss();
+            vm.deleteConversationAndDeleteAllMsg(conv.conversationInfo.getConversationID());
+        });
+
+        popupView.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        int popupHeight = popupView.getMeasuredHeight();
+
+        int[] location = new int[2];
+        anchor.getLocationOnScreen(location);
+        int offsetX = location[0] + (anchor.getWidth() - width) / 2;
+        int offsetY = location[1] - popupHeight - 12;
+
+        popupWindow.showAtLocation(anchor, Gravity.NO_GRAVITY, offsetX, offsetY);
+    }
+
     static class CustomAdapter extends RecyclerView.Adapter<ViewHol.ContactItemHolder> {
 
         private List<MsgConversation> conversationInfos;
         private OnItemClickListener itemClickListener;
+        private View.OnLongClickListener longClickListener;
 
-        public CustomAdapter(OnItemClickListener itemClickListener) {
+        public CustomAdapter(OnItemClickListener itemClickListener,
+                             View.OnLongClickListener longClickListener) {
             this.itemClickListener = itemClickListener;
+            this.longClickListener = longClickListener;
         }
 
         public void setConversationInfos(List<MsgConversation> conversationInfos) {
@@ -312,6 +361,12 @@ public class ConversationListFragment extends BaseFragment<ContactListVM> implem
                     if (null != itemClickListener)
                         itemClickListener.onItemClick(v, index);
                 }
+            });
+            viewHolder.viewBinding.getRoot().setOnLongClickListener(v -> {
+                v.setTag(conversationInfos.get(index));
+                if (null != longClickListener)
+                    longClickListener.onLongClick(v);
+                return true;
             });
             MsgConversation msgConversation = conversationInfos.get(position);
             boolean isGroup =
