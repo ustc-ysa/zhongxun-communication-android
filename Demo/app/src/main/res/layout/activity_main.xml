@@ -78,7 +78,8 @@
                             android:gravity="center"
                             android:text="@string/find"
                             android:textColor="@drawable/selector_tab_txt_color"
-                            android:textSize="10sp" />
+                            android:textSize="10sp"
+                            android:visibility="gone" />
                         <RadioButton
                             android:id="@+id/men4"
                             android:layout_width="0dp"

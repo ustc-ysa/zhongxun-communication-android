@@ -52,7 +52,7 @@ public class MainActivity extends BaseActivity<MainVM, ActivityMainBinding> impl
 
     private int mCurrentTabIndex;
     private BaseFragment lastFragment, conversationListFragment, contactFragment,
-        personalFragment, appletFragment;
+        personalFragment;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -149,11 +149,10 @@ public class MainActivity extends BaseActivity<MainVM, ActivityMainBinding> impl
     View.OnClickListener clickListener = new View.OnClickListener() {
         @Override
         public void onClick(View v) {
-            RadioButton[] menus = new RadioButton[]{view.men1, view.men2, view.men3, view.men4};
+            RadioButton[] menus = new RadioButton[]{view.men1, view.men2, view.men4};
             if (v == view.men1)
                 switchFragment(conversationListFragment);
             if (v == view.men2) switchFragment(contactFragment);
-            if (v == view.men3) switchFragment(appletFragment);
             if (v == view.men4) switchFragment(personalFragment);
             for (RadioButton menu : menus) {
                 menu.setChecked(menu == v);
@@ -164,7 +163,6 @@ public class MainActivity extends BaseActivity<MainVM, ActivityMainBinding> impl
     private void click() {
         view.men1.setOnClickListener(clickListener);
         view.men2.setOnClickListener(clickListener);
-        view.men3.setOnClickListener(clickListener);
         view.men4.setOnClickListener(clickListener);
     }
 
@@ -194,18 +192,9 @@ public class MainActivity extends BaseActivity<MainVM, ActivityMainBinding> impl
         conversationListFragment =
             (ConversationListFragment) ARouter.getInstance().build(Routes.Conversation.CONTACT_LIST).navigation();
         personalFragment = PersonalFragment.newInstance().setParentViewModel(vm);
-        appletFragment =
-            (BaseFragment) ARouter.getInstance().build(Routes.Applet.HOME).navigation();
 
-        personalFragment.setPage(4);
+        personalFragment.setPage(3);
         switchFragment(personalFragment);
-
-        if (null != appletFragment) {
-            appletFragment.setPage(3);
-            switchFragment(appletFragment);
-        } else {
-            view.men3.setVisibility(View.GONE);
-        }
 
         if (null != contactFragment) {
             contactFragment.setPage(2);

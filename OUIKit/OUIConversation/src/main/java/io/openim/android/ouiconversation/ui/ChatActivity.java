@@ -383,14 +383,8 @@ public class ChatActivity extends BaseActivity<ChatVM, ActivityChatBinding> impl
             }
         });
 
-        view.call.setOnClickListener(new OnDedrepClickListener() {
-            @Override
-            public void click(View v) {
-                if (vm.isSingleChat && callingService != null) {
-                    goToCall();
-                }
-            }
-        });
+        // 隐藏音视频通话按钮 (服务端未实现)
+        view.call.setVisibility(View.GONE);
 
         vm.groupInfo.observe(this, groupInfo -> {
             bindShowName();

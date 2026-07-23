@@ -26,7 +26,6 @@ import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 
-import com.alibaba.android.arouter.launcher.ARouter;
 import com.bumptech.glide.Glide;
 import com.bumptech.glide.request.target.SimpleTarget;
 import com.bumptech.glide.request.transition.Transition;
@@ -45,7 +44,6 @@ import java.util.List;
 import io.openim.android.ouiconversation.R;
 import io.openim.android.ouiconversation.databinding.FragmentInputExpandBinding;
 import io.openim.android.ouiconversation.databinding.ItemExpandMenuBinding;
-import io.openim.android.ouiconversation.ui.ChatActivity;
 import io.openim.android.ouiconversation.ui.ShootActivity;
 import io.openim.android.ouiconversation.vm.ChatVM;
 import io.openim.android.ouicore.adapter.RecyclerViewAdapter;
@@ -54,8 +52,6 @@ import io.openim.android.ouicore.base.BaseFragment;
 import io.openim.android.ouicore.base.vm.injection.Easy;
 import io.openim.android.ouicore.databinding.LayoutCommonDialogBinding;
 import io.openim.android.ouicore.ex.MultipleChoice;
-import io.openim.android.ouicore.services.CallingService;
-import io.openim.android.ouicore.utils.ActivityManager;
 import io.openim.android.ouicore.utils.Common;
 import io.openim.android.ouicore.utils.Constants;
 import io.openim.android.ouicore.utils.GetFilePathFromUri;
@@ -64,7 +60,6 @@ import io.openim.android.ouicore.utils.HasPermissions;
 import io.openim.android.ouicore.utils.L;
 import io.openim.android.ouicore.utils.MThreadTool;
 import io.openim.android.ouicore.utils.MediaFileUtil;
-import io.openim.android.ouicore.utils.Routes;
 import io.openim.android.ouicore.vm.SelectTargetVM;
 import io.openim.android.ouicore.widget.CommonDialog;
 import io.openim.android.ouicore.widget.WebViewActivity;
@@ -74,11 +69,10 @@ import io.openim.android.sdk.models.Message;
 
 public class InputExpandFragment extends BaseFragment<ChatVM> {
     public static List<Integer> menuIcons =
-        Arrays.asList(io.openim.android.ouicore.R.mipmap.ic_chat_photo, io.openim.android.ouicore.R.mipmap.ic_tools_video_call,
+        Arrays.asList(io.openim.android.ouicore.R.mipmap.ic_chat_photo,
             io.openim.android.ouicore.R.mipmap.ic_chat_file);
     public static List<String> menuTitles =
         Arrays.asList(BaseApp.inst().getString(io.openim.android.ouicore.R.string.album),
-            BaseApp.inst().getString(io.openim.android.ouicore.R.string.video_calls),
             BaseApp.inst().getString(io.openim.android.ouicore.R.string.file));
 
     FragmentInputExpandBinding v;
@@ -123,9 +117,6 @@ public class InputExpandFragment extends BaseFragment<ChatVM> {
                                 showMediaPicker();
                                 break;
                             case 1:
-                                goToCall();
-                                break;
-                            case 2:
                                 showFilePicker();
                                 break;
                         }
@@ -282,16 +273,6 @@ public class InputExpandFragment extends BaseFragment<ChatVM> {
                 L.e(e.getMessage());
             }
         });
-    }
-
-    private void goToCall() {
-        CallingService callingService =
-            (CallingService) ARouter.getInstance().build(Routes.Service.CALLING).navigation();
-        if (null == callingService) return;
-        ChatActivity activity = (ChatActivity) getActivity();
-        if (null != activity) {
-            activity.goToCall();
-        }
     }
 
     public void setChatVM(ChatVM vm) {
